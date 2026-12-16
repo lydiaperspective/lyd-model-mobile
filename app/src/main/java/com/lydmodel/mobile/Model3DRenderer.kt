@@ -86,8 +86,8 @@ internal class ModelGLSurfaceView(
                 moved = false
                 val canEdit = !penMode || activeInputIsStylus
                 val pickedObject = if (canEdit) sceneRenderer.pick(event.x, event.y, width, height) else null
-                val handleHitRadius = 24f * resources.displayMetrics.density
-                val axisHitRadius = 20f * resources.displayMetrics.density
+                val handleHitRadius = 30f * resources.displayMetrics.density
+                val axisHitRadius = 26f * resources.displayMetrics.density
                 touchedResizeCorner = if (canEdit)
                     sceneRenderer.pickResizeHandle(event.x, event.y, width, height, handleHitRadius) else null
                 touchedMoveAxis = if (canEdit && touchedResizeCorner == null)
