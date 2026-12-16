@@ -767,9 +767,10 @@ private class ModelSceneRenderer(private val onDimensionMarkers: (List<Dimension
         val lat = 20; val lon = 32
         fun point(i: Int, j: Int): FloatArray {
             val p = PI * i / lat; val t = 2.0 * PI * j / lon
-            val x = (cos(t) * sin(p)).toFloat()
-            val y = (sin(t) * sin(p)).toFloat()
-            val z = cos(p).toFloat()
+            // Match cube/STL dimensions: primitive vertices span -0.5..0.5 before model scaling.
+            val x = (0.5 * cos(t) * sin(p)).toFloat()
+            val y = (0.5 * sin(t) * sin(p)).toFloat()
+            val z = (0.5 * cos(p)).toFloat()
             return floatArrayOf(x,y,z)
         }
         for (i in 0 until lat) for (j in 0 until lon) {
