@@ -610,16 +610,34 @@ private fun ModelViewport(
 ) {
     var cameraPreset by remember { mutableIntStateOf(6) }
     var dimensionMarkers by remember { mutableStateOf(emptyList<DimensionMarker>()) }
+    var visibleDimensionAxes by remember { mutableStateOf(setOf<Int>()) }
+    var hasDimensionBaseline by remember { mutableStateOf(false) }
     var viewportSize by remember { mutableStateOf(IntSize.Zero) }
     var editingDimension by remember { mutableIntStateOf(-1) }
     var dimensionInput by remember { mutableStateOf("") }
     val selectedShape = objects.firstOrNull { it.id == selectedId }
+    LaunchedEffect(selectedId) {
+        visibleDimensionAxes = emptySet()
+        hasDimensionBaseline = false
+        dimensionMarkers = emptyList()
+        editingDimension = -1
+    }
     Box(Modifier.fillMaxSize().onSizeChanged { viewportSize = it }) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { context ->
                 ModelGLSurfaceView(context, onSelect, onMove, onResize, onZoom) { markers ->
-                    dimensionMarkers = markers
+                    if (!hasDimensionBaseline) {
+                        dimensionMarkers = markers
+                        hasDimensionBaseline = true
+                    } else {
+                        val changedAxes = markers.filter { marker ->
+                            dimensionMarkers.firstOrNull { it.axis == marker.axis }
+                                ?.let { kotlin.math.abs(it.value - marker.value) > 0.001f } == true
+                        }.map { it.axis }.toSet()
+                        if (changedAxes.isNotEmpty()) visibleDimensionAxes = visibleDimensionAxes + changedAxes
+                        dimensionMarkers = markers
+                    }
                 }.also {
                     it.updateScene(objects, selectedId, cameraPreset, zoom, penMode, cameraRequest,
                         workplaneWidth, workplaneDepth)
@@ -629,7 +647,7 @@ private fun ModelViewport(
                 cameraRequest, workplaneWidth, workplaneDepth) }
         )
         val density = androidx.compose.ui.platform.LocalDensity.current
-        dimensionMarkers.forEach { marker ->
+        dimensionMarkers.filter { it.axis in visibleDimensionAxes }.forEach { marker ->
             val chipWidth = with(density) { 76.dp.roundToPx() }
             val chipHeight = with(density) { 44.dp.roundToPx() }
             val x = (marker.x.toInt() - chipWidth / 2).coerceIn(0,
