@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
@@ -222,11 +223,16 @@ private fun LydModelApp() {
                                 }, compact = compact, onFocusShape = { requestCamera(selected.id) },
                                     onToggleHollow = { objects = objects.map { if (it.id == selected.id) it.copy(hollow = !it.hollow) else it } })
                                 LayersPanel(objects, selectedId, { selectedId = it }, { id, visible ->
-                                    objects = objects.map { if (it.id == id) it.copy(visible = visible) else it }
+                                    val memberIds = relatedShapes(objects, id).map { it.id }.toSet()
+                                    objects = objects.map { if (it.id in memberIds) it.copy(visible = visible) else it }
                                 }, { id ->
-                                    objects = objects.filterNot { it.id == id }
-                                    if (selectedId == id) selectedId = objects.lastOrNull()?.id
-                                }, onRename = { id, name -> objects = objects.map { if (it.id == id) it.copy(name = name) else it } }, onShapeAction = shapeAction)
+                                    val memberIds = relatedShapes(objects, id).map { it.id }.toSet()
+                                    objects = objects.filterNot { it.id in memberIds }
+                                    if (selectedId in memberIds) selectedId = objects.lastOrNull()?.id
+                                }, onRename = { id, name ->
+                                    val memberIds = relatedShapes(objects, id).map { it.id }.toSet()
+                                    objects = objects.map { if (it.id in memberIds) it.copy(name = name) else it }
+                                }, onShapeAction = shapeAction)
                                 ShapeTray(onAdd = { kind ->
                                     val obj = newShape(kind, objects, nextId++, objects.size)
                                     objects = objects + obj; selectedId = obj.id
@@ -265,11 +271,16 @@ private fun LydModelApp() {
                             compact = compact, onFocusShape = { requestCamera(selected.id) },
                             onToggleHollow = { objects = objects.map { if (it.id == selected.id) it.copy(hollow = !it.hollow) else it } })
                         LayersPanel(objects, selectedId, { selectedId = it }, { id, visible ->
-                            objects = objects.map { if (it.id == id) it.copy(visible = visible) else it }
+                            val memberIds = relatedShapes(objects, id).map { it.id }.toSet()
+                                    objects = objects.map { if (it.id in memberIds) it.copy(visible = visible) else it }
                         }, { id ->
-                            objects = objects.filterNot { it.id == id }
-                            if (selectedId == id) selectedId = objects.lastOrNull()?.id
-                        }, onRename = { id, name -> objects = objects.map { if (it.id == id) it.copy(name = name) else it } }, onShapeAction = shapeAction)
+                            val memberIds = relatedShapes(objects, id).map { it.id }.toSet()
+                                    objects = objects.filterNot { it.id in memberIds }
+                            if (selectedId in memberIds) selectedId = objects.lastOrNull()?.id
+                        }, onRename = { id, name ->
+                                    val memberIds = relatedShapes(objects, id).map { it.id }.toSet()
+                                    objects = objects.map { if (it.id in memberIds) it.copy(name = name) else it }
+                                }, onShapeAction = shapeAction)
                         ShapeTray(onAdd = { kind ->
                             val obj = newShape(kind, objects, nextId++, objects.size)
                             objects = objects + obj; selectedId = obj.id
@@ -407,6 +418,9 @@ private fun LayersPanel(
     onRename: (Long, String) -> Unit = { _, _ -> }, onShapeAction: (String, List<Long>) -> Unit = { _, _ -> }
 ) {
     var checked by remember { mutableStateOf(setOf<Long>()) }
+    val layerEntries = objects.asReversed()
+        .groupBy { shape -> shape.groupId?.let { "group:$it" } ?: "shape:${shape.id}" }
+        .values.map { members -> members.first() to members.size }
     var menuOpen by remember { mutableStateOf(false) }
     var renameId by remember { mutableStateOf<Long?>(null) }
     var renameText by remember { mutableStateOf("") }
@@ -416,7 +430,7 @@ private fun LayersPanel(
             verticalAlignment = Alignment.CenterVertically) {
             Text("SHAPES", color = Color(0xFF8EA0B5), fontSize = 10.sp,
                 fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, modifier = Modifier.weight(1f))
-            Text("${objects.size}", color = Color(0xFF8292A6), fontSize = 10.sp)
+            Text("${layerEntries.size}", color = Color(0xFF8292A6), fontSize = 10.sp)
             Box {
                 IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(34.dp)) {
                     Icon(Icons.Default.MoreVert, "Shape actions", tint = Color(0xFFB5C6DA))
@@ -434,20 +448,21 @@ private fun LayersPanel(
                 }
             }
         }
-        if (objects.isEmpty()) {
+        if (layerEntries.isEmpty()) {
             Text("Add a shape to get started", color = Color(0xFF8292A6), fontSize = 11.sp,
                 modifier = Modifier.padding(6.dp))
         } else {
             Column(Modifier.heightIn(max = 210.dp).verticalScroll(rememberScrollState())) {
-                objects.asReversed().forEach { shape ->
+                layerEntries.forEach { (shape, memberCount) ->
+                    val memberIds = if (shape.groupId != null) objects.filter { it.groupId == shape.groupId }.map { it.id }.toSet() else setOf(shape.id)
                     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)
                         .background(if (shape.id == selectedId) Color(0xFF293B4C) else Color.Transparent,
                             RoundedCornerShape(10.dp))
                         .clickable { onSelect(shape.id) }
                         .padding(start = 8.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = shape.id in checked, onCheckedChange = { isChecked ->
-                            checked = if (isChecked) checked + shape.id else checked - shape.id
+                        Checkbox(checked = memberIds.all { it in checked }, onCheckedChange = { isChecked ->
+                            checked = if (isChecked) checked + memberIds else checked - memberIds
                         }, modifier = Modifier.size(38.dp))
                         Box(Modifier.size(25.dp).background(Color(0xFF34485C), RoundedCornerShape(7.dp)),
                             contentAlignment = Alignment.Center) {
@@ -457,7 +472,8 @@ private fun LayersPanel(
                         Column(Modifier.weight(1f).padding(start = 8.dp)) {
                             Text(shape.name, color = if (shape.visible) Color.White else Color(0xFF8292A6),
                                 fontSize = 12.sp, maxLines = 1)
-                            Text(shape.kind.name.lowercase().replaceFirstChar { it.uppercase() },
+                            Text(if (shape.groupId != null) "Group • $memberCount shapes"
+                                else shape.kind.name.lowercase().replaceFirstChar { it.uppercase() },
                                 color = Color(0xFF8292A6), fontSize = 9.sp, maxLines = 1)
                         }
                         if (shape.hollow) Text("HOLE", color = Color(0xFFFFB86B), fontSize = 8.sp,
@@ -778,16 +794,20 @@ private fun Inspector(obj: ModelObject, onDelete: () -> Unit, onDuplicate: () ->
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp)
         .background(Color(0xFF1A2532), RoundedCornerShape(16.dp)).padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("SELECTED  •  ${obj.kind.name}", color = Color.White, fontWeight = FontWeight.Bold,
-                fontSize = 12.sp, modifier = Modifier.weight(1f))
-            TextButton(onClick = onFocusShape, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
-                Text("Focus", fontSize = 11.sp)
+            Text("SELECTED ${obj.kind.name}", color = Color.White, fontWeight = FontWeight.Bold,
+                fontSize = 12.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f))
+            TextButton(onClick = onFocusShape, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
+                Text("Focus", fontSize = 10.sp, maxLines = 1, softWrap = false)
             }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.End) {
             TextButton(onClick = onToggleHollow, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
-                Text(if (obj.hollow) "Make solid" else "Make hole", fontSize = 10.sp)
+                Text(if (obj.hollow) "Make solid" else "Make hole", fontSize = 10.sp, maxLines = 1)
             }
-            IconButton(onClick = onDuplicate, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.ContentCopy, "Duplicate", tint = Color(0xFFB5C6DA)) }
-            IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Delete, "Delete", tint = Color(0xFFFF8B8B)) }
+            IconButton(onClick = onDuplicate, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.ContentCopy, "Duplicate", tint = Color(0xFFB5C6DA)) }
+            IconButton(onClick = onDelete, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.Delete, "Delete", tint = Color(0xFFFF8B8B)) }
         }
         Text("MOVE  •  1 MM NUDGE", color = Color(0xFF8EA0B5), fontSize = 10.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
