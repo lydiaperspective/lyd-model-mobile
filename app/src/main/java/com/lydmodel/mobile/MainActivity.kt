@@ -228,7 +228,7 @@ private fun LydModelApp() {
                                 }, { id ->
                                     val memberIds = relatedShapes(objects, id).map { it.id }.toSet()
                                     objects = objects.filterNot { it.id in memberIds }
-                                    if (selectedId in memberIds) selectedId = objects.lastOrNull()?.id
+                                    if (selectedId != null && selectedId in memberIds) selectedId = objects.lastOrNull()?.id
                                 }, onRename = { id, name ->
                                     val memberIds = relatedShapes(objects, id).map { it.id }.toSet()
                                     objects = objects.map { if (it.id in memberIds) it.copy(name = name) else it }
@@ -276,7 +276,7 @@ private fun LydModelApp() {
                         }, { id ->
                             val memberIds = relatedShapes(objects, id).map { it.id }.toSet()
                                     objects = objects.filterNot { it.id in memberIds }
-                            if (selectedId in memberIds) selectedId = objects.lastOrNull()?.id
+                            if (selectedId != null && selectedId in memberIds) selectedId = objects.lastOrNull()?.id
                         }, onRename = { id, name ->
                                     val memberIds = relatedShapes(objects, id).map { it.id }.toSet()
                                     objects = objects.map { if (it.id in memberIds) it.copy(name = name) else it }
